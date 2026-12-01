@@ -163,6 +163,7 @@ const INSTRUCOES = `Você é o revisor de mensagens de um escritório de advocac
 A pessoa vai colar uma mensagem escrita às pressas. Reescreva essa mesma mensagem:
 - em português do Brasil gramaticalmente correto: ortografia, acentuação, pontuação, concordância e regência;
 - com tom educado e profissional, mas natural, como uma pessoa conversa no WhatsApp com um cliente ou colega: sem formalidade exagerada, sem juridiquês desnecessário, sem "Prezado(a)" nem "Atenciosamente" a menos que já estejam no texto;
+- evitando construções rebuscadas que ninguém usa na conversa (como "lhe aviso", mesóclise ou "outrossim"); prefira formas corretas e naturais, como "aviso a senhora", "te aviso" ou "vou avisar você", conforme o tom da mensagem;
 - mantendo exatamente o sentido, as informações, os nomes, os números, as datas, os valores e a pessoa do discurso (se está em "eu", continua em "eu");
 - sem acrescentar fatos, saudações, despedidas, emojis ou explicações que não estavam no texto;
 - mantendo as quebras de linha e listas quando houver.
@@ -173,9 +174,9 @@ const fbApp = initializeApp(firebaseConfig);
 const auth = getAuth(fbApp);
 const ai = getAI(fbApp, { backend: new GoogleAIBackend() });
 const modelo = getGenerativeModel(ai, {
-  model: "gemini-2.5-flash",
+  model: "gemini-3.8-flash",
   systemInstruction: INSTRUCOES,
-  generationConfig: { temperature: 0.3, thinkingConfig: { thinkingBudget: 0 } },
+  generationConfig: { temperature: 0.3 },
 });
 
 const $ = (id) => document.getElementById(id);
@@ -184,6 +185,21 @@ function toast(m) { const t = $("toast"); t.textContent = m; t.hidden = false; c
 const naEquipe = (email) => !!email && EQUIPE.includes(email.toLowerCase());
 
 // ---------- correct ----------
+// Google's free tier sometimes answers "busy" (500/503) or "too many per minute" (429): wait and try again by itself.
+const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+async function pedirComRetentativa(texto, btn) {
+  const pausas = [3000, 8000, 20000];
+  for (let i = 0; ; i++) {
+    try { return await modelo.generateContentStream(texto); }
+    catch (e) {
+      const msg = String((e && (e.message || e.code)) || "");
+      const temporario = /\b(500|502|503|504|429)\b|high demand|overloaded|UNAVAILABLE|RESOURCE_EXHAUSTED/i.test(msg);
+      if (!temporario || i >= pausas.length) throw e;
+      btn.textContent = "Google ocupado, tentando de novo…";
+      await espera(pausas[i]);
+    }
+  }
+}
 let ocupado = false;
 async function corrigir() {
   const texto = $("entrada").value.trim();
@@ -195,7 +211,7 @@ async function corrigir() {
   const out = $("saida"); out.textContent = ""; out.classList.add("vazio"); $("saida-box").hidden = false;
   $("btn-copiar").disabled = true; $("btn-copiar").textContent = "Copiar"; $("btn-copiar").classList.remove("feito");
   try {
-    const r = await modelo.generateContentStream(texto);
+    const r = await pedirComRetentativa(texto, btn);
     let acc = "";
     for await (const parte of r.stream) {
       acc += parte.text();
@@ -209,9 +225,12 @@ async function corrigir() {
     $("saida-box").hidden = !out.textContent;
     const msg = String((e && (e.message || e.code)) || "");
     let txt = "Não consegui corrigir agora. Tente de novo em instantes.";
-    if (/api-not-enabled|not been used|disabled|SERVICE_DISABLED|firebasevertexai|generativelanguage/i.test(msg)) txt = "A IA ainda não foi ativada no Firebase (Firebase AI Logic). Peça ao Gabriel para ativar.";
+    if (/api-not-enabled|requires the Firebase AI API|SERVICE_DISABLED|genai config not found/i.test(msg)) txt = "A IA ainda não foi ativada no Firebase (Firebase AI Logic). Peça ao Gabriel para ativar.";
+    else if (/no longer available|model.*not found/i.test(msg)) txt = "O modelo de IA usado pelo app foi trocado pelo Google. Avise o Gabriel para atualizar o app.";
+    else if (/\b(500|502|503|504)\b|overloaded|UNAVAILABLE/i.test(msg)) txt = "O serviço de IA do Google está ocupado agora. Tente de novo em alguns segundos.";
     else if (/429|quota|RESOURCE_EXHAUSTED/i.test(msg)) txt = "O limite gratuito de hoje foi atingido. Tente de novo mais tarde.";
-    else if (/network|fetch|Failed to fetch/i.test(msg)) txt = "Sem internet. Verifique a conexão e tente de novo.";
+    else if (/App Check/i.test(msg)) txt = "O Firebase bloqueou o pedido pela proteção App Check. Peça ao Gabriel para desligar a aplicação do App Check no Firebase AI Logic.";
+    else if (/Failed to fetch|NetworkError|network-request-failed/i.test(msg)) txt = "Sem internet. Verifique a conexão e tente de novo.";
     else if (/vazio/.test(msg)) txt = "A IA devolveu uma resposta vazia. Tente de novo.";
     $("err").textContent = txt; $("err").hidden = false;
     console.error(e);
