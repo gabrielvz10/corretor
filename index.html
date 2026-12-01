@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#5e2a55">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Corretor">
+<title>Corretor do Escritório</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: one column — your message on top, corrected message below, big Copy button. */
+:root {
+  --bg: #f5f2f4;
+  --surface: #ffffff;
+  --ink: #221a20;
+  --muted: #6b5f68;
+  --line: #e4dce2;
+  --accent: #5e2a55;
+  --accent-soft: #f1e5ee;
+  --ok: #1d7a4d;
+  --bad: #b3261e;
+  --f-display: "Sora", "Segoe UI", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #151114; --surface: #1f191d; --ink: #ede6eb; --muted: #a596a0; --line: #352c32;
+    --accent: #d99acb; --accent-soft: #3a2535; --ok: #5ccf94; --bad: #ff8a80; color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 16px; line-height: 1.5;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+[hidden] { display: none !important; }
+h1, h2 { font-family: var(--f-display); margin: 0; text-wrap: balance; }
+h1 { font-size: 1.4rem; }
+.wrap { max-width: 760px; margin: 0 auto; padding-block: 20px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 16px; }
+header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+header p { margin: 2px 0 0; color: var(--muted); font-size: 0.9rem; }
+button { font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 10px 16px; }
+button:hover { border-color: var(--accent); }
+button:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); font-weight: 600; }
+button:disabled { opacity: 0.55; cursor: default; }
+.menu { position: relative; }
+.menu summary { list-style: none; cursor: pointer; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 2px 14px; font-size: 1.3rem; user-select: none; }
+.menu summary::-webkit-details-marker { display: none; }
+.menu-pop { position: absolute; right: 0; top: calc(100% + 6px); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px rgba(20,10,18,.18); padding: 6px; min-width: 230px; z-index: 30; display: flex; flex-direction: column; gap: 2px; }
+.menu-pop button { text-align: left; border-color: transparent; }
+.user-email { font-size: 0.82rem; color: var(--muted); padding: 8px 12px 10px; border-bottom: 1px solid var(--line); margin-bottom: 4px; overflow-wrap: anywhere; }
+
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.box-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; }
+textarea { font: inherit; color: var(--ink); background: transparent; border: 0; resize: vertical; min-height: 150px; width: 100%; padding: 4px 2px; }
+textarea::placeholder { color: var(--muted); }
+.row { display: flex; gap: 10px; flex-wrap: wrap; }
+.row > .primary { flex: 1 1 auto; padding: 14px 16px; font-size: 1.05rem; }
+.result { white-space: pre-wrap; overflow-wrap: anywhere; min-height: 80px; padding: 4px 2px; }
+.result.vazio { color: var(--muted); }
+.box.saida { border-color: var(--accent); background: var(--accent-soft); }
+.copy { padding: 14px 16px; font-size: 1.05rem; font-weight: 600; width: 100%; background: var(--surface); }
+.copy.feito { border-color: var(--ok); color: var(--ok); }
+.err { color: var(--bad); font-size: 0.9rem; }
+.hint { color: var(--muted); font-size: 0.82rem; }
+.link-btn { background: none; border: 0; padding: 4px 6px; color: var(--muted); font-size: 0.85rem; text-decoration: underline; }
+
+.login { min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding-block: 24px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.login-card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 32px 28px; width: min(400px, 100%); display: flex; flex-direction: column; gap: 16px; text-align: center; }
+.login-card img { width: 72px; height: 72px; margin: 0 auto; border-radius: 16px; }
+.login-card p { margin: 0; color: var(--muted); }
+.btn-google { display: inline-flex; align-items: center; justify-content: center; gap: 10px; font-weight: 600; padding: 12px 16px; }
+.btn-google svg { width: 18px; height: 18px; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: 0.9rem; z-index: 60; max-width: calc(100vw - 32px); }
+@media (max-width: 640px) { h1 { font-size: 1.2rem; } }
+</style>
+</head>
+<body>
+
+<div class="login" id="login" hidden>
+  <div class="login-card">
+    <img src="icon-192.png" alt="">
+    <h1>Corretor do Escritório</h1>
+    <p>Escreva do seu jeito e receba a mensagem corrigida, pronta para mandar.</p>
+    <button class="btn-google" id="btn-login" type="button">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+      Entrar com Google
+    </button>
+    <div class="err" id="login-err" hidden></div>
+  </div>
+</div>
+
+<div class="wrap" id="app" hidden>
+  <header>
+    <div>
+      <h1>Corretor do Escritório</h1>
+      <p>Escreva do seu jeito. Ele devolve correto, educado e natural.</p>
+    </div>
+    <details class="menu" id="menu">
+      <summary aria-label="Mais opções">⋯</summary>
+      <div class="menu-pop">
+        <span class="user-email" id="user-email"></span>
+        <button type="button" id="btn-logout">Sair</button>
+      </div>
+    </details>
+  </header>
+
+  <section class="box">
+    <div class="box-head">
+      <span class="label">Sua mensagem</span>
+      <button type="button" class="link-btn" id="btn-limpar" hidden>Limpar</button>
+    </div>
+    <textarea id="entrada" placeholder="Escreva ou cole aqui a mensagem, do jeito que vier."></textarea>
+  </section>
+  <div class="row">
+    <button type="button" class="primary" id="btn-corrigir">Corrigir</button>
+  </div>
+  <div class="err" id="err" hidden></div>
+
+  <section class="box saida" id="saida-box" hidden>
+    <span class="label">Mensagem corrigida</span>
+    <div class="result" id="saida"></div>
+    <button type="button" class="copy" id="btn-copiar">Copiar</button>
+  </section>
+  <p class="hint">Dica: no computador, aperte Ctrl + Enter para corrigir.</p>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
+import { getAI, getGenerativeModel, GoogleAIBackend } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-ai.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyD5IJUcFz9DqfY6tz_EyNwERFZPsm-uDSc",
+  authDomain: "escritorio-f20fa.firebaseapp.com",
+  projectId: "escritorio-f20fa",
+  storageBucket: "escritorio-f20fa.firebasestorage.app",
+  messagingSenderId: "521776994949",
+  appId: "1:521776994949:web:a68abec804bb99eab5e7ec"
+};
+
+// Only the team can use it.
+const EQUIPE = [
+  "gabrielvzavatto10@gmail.com",
+  "dudubr020306@gmail.com",
+  "lucastiktokad@gmail.com",
+  "rafael.grubert.souza@gmail.com",
+];
+
+// How the corrector writes. Change this text to change its style.
+const INSTRUCOES = `Você é o revisor de mensagens de um escritório de advocacia criminal no Brasil.
+A pessoa vai colar uma mensagem escrita às pressas. Reescreva essa mesma mensagem:
+- em português do Brasil gramaticalmente correto: ortografia, acentuação, pontuação, concordância e regência;
+- com tom educado e profissional, mas natural, como uma pessoa conversa no WhatsApp com um cliente ou colega: sem formalidade exagerada, sem juridiquês desnecessário, sem "Prezado(a)" nem "Atenciosamente" a menos que já estejam no texto;
+- mantendo exatamente o sentido, as informações, os nomes, os números, as datas, os valores e a pessoa do discurso (se está em "eu", continua em "eu");
+- sem acrescentar fatos, saudações, despedidas, emojis ou explicações que não estavam no texto;
+- mantendo as quebras de linha e listas quando houver.
+Se o texto tiver uma pergunta ou um pedido, não responda: apenas reescreva a pergunta ou o pedido corrigido.
+Devolva somente a mensagem reescrita, sem aspas, sem título e sem comentários.`;
+
+const fbApp = initializeApp(firebaseConfig);
+const auth = getAuth(fbApp);
+const ai = getAI(fbApp, { backend: new GoogleAIBackend() });
+const modelo = getGenerativeModel(ai, {
+  model: "gemini-2.5-flash",
+  systemInstruction: INSTRUCOES,
+  generationConfig: { temperature: 0.3, thinkingConfig: { thinkingBudget: 0 } },
+});
+
+const $ = (id) => document.getElementById(id);
+let toastT = null;
+function toast(m) { const t = $("toast"); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), 3000); }
+const naEquipe = (email) => !!email && EQUIPE.includes(email.toLowerCase());
+
+// ---------- correct ----------
+let ocupado = false;
+async function corrigir() {
+  const texto = $("entrada").value.trim();
+  $("err").hidden = true;
+  if (!texto) { $("entrada").focus(); return; }
+  if (ocupado) return;
+  ocupado = true;
+  const btn = $("btn-corrigir"); btn.disabled = true; btn.textContent = "Corrigindo…";
+  const out = $("saida"); out.textContent = ""; out.classList.add("vazio"); $("saida-box").hidden = false;
+  $("btn-copiar").disabled = true; $("btn-copiar").textContent = "Copiar"; $("btn-copiar").classList.remove("feito");
+  try {
+    const r = await modelo.generateContentStream(texto);
+    let acc = "";
+    for await (const parte of r.stream) {
+      acc += parte.text();
+      out.textContent = acc; out.classList.remove("vazio");
+    }
+    const final = (await r.response).text().trim() || acc.trim();
+    out.textContent = final;
+    if (!final) throw new Error("vazio");
+    $("btn-copiar").disabled = false;
+  } catch (e) {
+    $("saida-box").hidden = !out.textContent;
+    const msg = String((e && (e.message || e.code)) || "");
+    let txt = "Não consegui corrigir agora. Tente de novo em instantes.";
+    if (/api-not-enabled|not been used|disabled|SERVICE_DISABLED|firebasevertexai|generativelanguage/i.test(msg)) txt = "A IA ainda não foi ativada no Firebase (Firebase AI Logic). Peça ao Gabriel para ativar.";
+    else if (/429|quota|RESOURCE_EXHAUSTED/i.test(msg)) txt = "O limite gratuito de hoje foi atingido. Tente de novo mais tarde.";
+    else if (/network|fetch|Failed to fetch/i.test(msg)) txt = "Sem internet. Verifique a conexão e tente de novo.";
+    else if (/vazio/.test(msg)) txt = "A IA devolveu uma resposta vazia. Tente de novo.";
+    $("err").textContent = txt; $("err").hidden = false;
+    console.error(e);
+  } finally {
+    ocupado = false; btn.disabled = false; btn.textContent = "Corrigir";
+  }
+}
+$("btn-corrigir").addEventListener("click", corrigir);
+$("entrada").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); corrigir(); } });
+$("entrada").addEventListener("input", () => { $("btn-limpar").hidden = !$("entrada").value; });
+$("btn-limpar").addEventListener("click", () => { $("entrada").value = ""; $("btn-limpar").hidden = true; $("saida-box").hidden = true; $("err").hidden = true; $("entrada").focus(); });
+
+// ---------- copy ----------
+$("btn-copiar").addEventListener("click", () => {
+  const txt = $("saida").textContent;
+  const ok = () => { const b = $("btn-copiar"); b.textContent = "Copiado ✓ Agora é só colar no WhatsApp"; b.classList.add("feito"); };
+  const fallback = () => {
+    const ta = document.createElement("textarea"); ta.value = txt; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select(); let feito = false; try { feito = document.execCommand("copy"); } catch (e) {} ta.remove();
+    feito ? ok() : toast("Não consegui copiar. Selecione o texto e copie manualmente.");
+  };
+  try { navigator.clipboard.writeText(txt).then(ok, fallback); } catch (e) { fallback(); }
+});
+
+// ---------- menu ----------
+document.addEventListener("click", (e) => { if (!e.target.closest("#menu")) $("menu").open = false; });
+
+// ---------- auth ----------
+const provider = new GoogleAuthProvider();
+provider.setCustomParameters({ prompt: "select_account" });
+function loginErro(e) {
+  const msgs = {
+    "auth/unauthorized-domain": "Este endereço ainda não foi autorizado no Firebase (Authentication > Configurações > Domínios autorizados).",
+    "auth/network-request-failed": "Sem internet. Verifique a conexão e tente de novo.",
+  };
+  $("login-err").textContent = msgs[e && e.code] || "Não consegui entrar. Tente de novo."; $("login-err").hidden = false;
+}
+$("btn-login").addEventListener("click", async () => {
+  $("login-err").hidden = true;
+  try { await signInWithPopup(auth, provider); }
+  catch (e) {
+    if (e && (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment")) { try { await signInWithRedirect(auth, provider); } catch (e2) { loginErro(e2); } }
+    else if (!(e && (e.code === "auth/popup-closed-by-user" || e.code === "auth/cancelled-popup-request"))) loginErro(e);
+  }
+});
+getRedirectResult(auth).catch(loginErro);
+$("btn-logout").addEventListener("click", () => signOut(auth));
+
+onAuthStateChanged(auth, (user) => {
+  if (user && naEquipe(user.email)) {
+    $("login").hidden = true; $("app").hidden = false;
+    $("user-email").textContent = user.email;
+    setTimeout(() => $("entrada").focus(), 50);
+  } else {
+    $("app").hidden = true; $("login").hidden = false;
+    if (user) {
+      $("login-err").textContent = "O e-mail " + user.email + " não faz parte da equipe. Entre com o e-mail do escritório.";
+      $("login-err").hidden = false;
+      signOut(auth);
+    }
+  }
+});
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>
