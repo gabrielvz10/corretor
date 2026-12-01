@@ -173,11 +173,12 @@ Devolva somente a mensagem reescrita, sem aspas, sem título e sem comentários.
 const fbApp = initializeApp(firebaseConfig);
 const auth = getAuth(fbApp);
 const ai = getAI(fbApp, { backend: new GoogleAIBackend() });
-const modelo = getGenerativeModel(ai, {
-  model: "gemini-3.8-flash",
-  systemInstruction: INSTRUCOES,
-  generationConfig: { temperature: 0.3 },
-});
+// Flash-Lite: free tier with a much bigger daily quota and answers in about 1 second.
+// "latest" follows Google's newest Lite model, so the app doesn't break when Google retires one;
+// the fixed name is the fallback.
+const MODELOS = ["gemini-flash-lite-latest", "gemini-3.5-flash-lite"];
+const modelos = MODELOS.map((m) => getGenerativeModel(ai, { model: m, systemInstruction: INSTRUCOES, generationConfig: { temperature: 0.3 } }));
+let qual = 0;
 
 const $ = (id) => document.getElementById(id);
 let toastT = null;
@@ -188,12 +189,13 @@ const naEquipe = (email) => !!email && EQUIPE.includes(email.toLowerCase());
 // Google's free tier sometimes answers "busy" (500/503) or "too many per minute" (429): wait and try again by itself.
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 async function pedirComRetentativa(texto, btn) {
-  const pausas = [3000, 8000, 20000];
+  const pausas = [1500, 4000];
   for (let i = 0; ; i++) {
-    try { return await modelo.generateContentStream(texto); }
+    try { return await modelos[qual].generateContentStream(texto); }
     catch (e) {
       const msg = String((e && (e.message || e.code)) || "");
-      const temporario = /\b(500|502|503|504|429)\b|high demand|overloaded|UNAVAILABLE|RESOURCE_EXHAUSTED/i.test(msg);
+      if (qual < modelos.length - 1 && /not found|no longer available|\b404\b/i.test(msg)) { qual++; i--; continue; }
+      const temporario = /\b(500|502|503|504)\b|high demand|overloaded|UNAVAILABLE/i.test(msg);
       if (!temporario || i >= pausas.length) throw e;
       btn.textContent = "Google ocupado, tentando de novo…";
       await espera(pausas[i]);
